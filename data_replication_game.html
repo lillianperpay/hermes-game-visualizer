@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Replication: The Game</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#0a0a1a;font-family:'Share Tech Mono',monospace;color:#e0e0ff;min-height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+  body::before{content:'';position:fixed;top:0;left:0;right:0;bottom:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.07) 2px,rgba(0,0,0,0.07) 4px);pointer-events:none;z-index:999;}
+  .stars{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;}
+  .star{position:absolute;background:white;border-radius:50%;animation:twinkle var(--d) infinite ease-in-out alternate;}
+  @keyframes twinkle{from{opacity:0.1}to{opacity:0.8}}
+  #game{position:relative;width:900px;height:600px;border:2px solid #334;background:#080812;overflow:hidden;z-index:1;box-shadow:0 0 60px rgba(80,120,255,0.2),0 0 120px rgba(80,80,200,0.1);}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px;}
+  .screen.active{display:flex;}
+  /* START */
+  #screen-start{background:radial-gradient(ellipse at center,#0d0d2e 0%,#080812 70%);}
+  .game-title{font-family:'Press Start 2P',monospace;font-size:28px;color:#fff;text-shadow:0 0 20px #4488ff,0 0 40px #2244aa;letter-spacing:2px;line-height:1.6;margin-bottom:12px;}
+  .game-subtitle{font-family:'Orbitron',sans-serif;font-size:13px;color:#8899cc;letter-spacing:4px;text-transform:uppercase;margin-bottom:36px;}
+  .pipeline-preview{display:flex;align-items:center;gap:8px;margin-bottom:36px;font-family:'Press Start 2P',monospace;font-size:8px;}
+  .pipe-box{padding:6px 10px;border:1px solid #334477;color:#5566aa;background:rgba(20,30,60,0.5);}
+  .pipe-arrow{color:#334477;font-size:14px;}
+  .btn-main{font-family:'Press Start 2P',monospace;font-size:11px;padding:16px 32px;background:transparent;border:2px solid #4488ff;color:#88aaff;cursor:pointer;letter-spacing:2px;position:relative;transition:all 0.1s;}
+  .btn-main::before{content:'';position:absolute;inset:-4px;border:1px solid rgba(68,136,255,0.2);}
+  .btn-main:hover{background:rgba(68,136,255,0.15);color:#fff;box-shadow:0 0 20px rgba(68,136,255,0.4);}
+  .btn-main:active{transform:scale(0.97);}
+  .blink{animation:blink 1.2s step-end infinite;}
+  @keyframes blink{50%{opacity:0}}
+  /* AVATAR */
+  #screen-avatar{background:radial-gradient(ellipse at center,#0f0d1f 0%,#080812 70%);}
+  .section-title{font-family:'Press Start 2P',monospace;font-size:10px;color:#5577bb;letter-spacing:3px;margin-bottom:28px;}
+  .avatar-card{width:220px;border:2px solid #4488ff;background:rgba(10,20,50,0.8);padding:20px;cursor:pointer;position:relative;transition:all 0.2s;box-shadow:0 0 20px rgba(68,136,255,0.3);}
+  .avatar-card:hover{box-shadow:0 0 30px rgba(68,136,255,0.5);transform:scale(1.03);}
+  .avatar-locked{position:absolute;top:-10px;right:-10px;background:#cc3344;font-family:'Press Start 2P',monospace;font-size:7px;padding:4px 8px;color:white;}
+  .avatar-art{font-size:60px;margin-bottom:12px;display:block;filter:drop-shadow(0 0 8px rgba(100,150,255,0.5));}
+  .avatar-name{font-family:'Press Start 2P',monospace;font-size:9px;color:#88aaff;margin-bottom:8px;}
+  .avatar-desc{font-size:9px;color:#556688;line-height:1.6;}
+  .select-hint{margin-top:24px;font-family:'Press Start 2P',monospace;font-size:7px;color:#4455aa;animation:blink 1.2s step-end infinite;}
+  /* RACE SCREENS */
+  #screen-race,#screen-hermes{padding:0;background:#050510;flex-direction:column;justify-content:flex-start;}
+  #screen-hermes{background:#030d08;}
+  .race-header{width:100%;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1a1a3a;background:rgba(0,0,15,0.9);flex-shrink:0;}
+  .race-label{font-family:'Press Start 2P',monospace;font-size:7px;color:#334466;letter-spacing:2px;}
+  .race-title-small{font-family:'Press Start 2P',monospace;font-size:9px;color:#5577aa;}
+  .track-container{position:relative;width:100%;flex:1;overflow:hidden;}
+  .hud-overlay{position:absolute;top:0;left:0;width:100%;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;padding:8px 16px;z-index:5;}
+  .lives-display{font-family:'Press Start 2P',monospace;font-size:11px;color:#ff5566;letter-spacing:2px;}
+  .jump-hint{font-family:'Press Start 2P',monospace;font-size:7px;color:#223355;animation:blink 1.8s step-end infinite;}
+  /* FAIL */
+  #screen-fail{background:radial-gradient(ellipse at center,#1a0505 0%,#080812 70%);}
+  .fail-title{font-family:'Press Start 2P',monospace;font-size:30px;color:#ff2233;text-shadow:0 0 20px #ff0000,0 0 40px #aa0000;margin-bottom:14px;animation:failShake 0.5s ease-out;}
+  @keyframes failShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  .fail-errors{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;justify-content:center;}
+  .err-badge{padding:5px 10px;border:1px solid #551111;background:rgba(80,10,10,0.6);font-family:'Press Start 2P',monospace;font-size:7px;color:#ff6666;}
+  .btn-retry{font-family:'Press Start 2P',monospace;font-size:11px;padding:14px 28px;background:transparent;border:2px solid #ff2233;color:#ff5566;cursor:pointer;letter-spacing:2px;}
+  .btn-retry:hover{background:rgba(255,30,50,0.15);box-shadow:0 0 20px rgba(255,30,50,0.4);color:#fff;}
+  /* UPGRADE */
+  #screen-upgrade{background:rgba(5,5,15,0.95);}
+  .upgrade-box{border:2px solid #44ff88;background:rgba(5,20,12,0.95);padding:36px;width:500px;box-shadow:0 0 40px rgba(68,255,136,0.3);animation:upgradeIn 0.4s cubic-bezier(0.175,0.885,0.32,1.275);}
+  @keyframes upgradeIn{from{transform:scale(0.7) translateY(40px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+  .upgrade-icon{font-size:46px;margin-bottom:14px;display:block;}
+  .upgrade-title{font-family:'Press Start 2P',monospace;font-size:10px;color:#44ff88;letter-spacing:2px;margin-bottom:8px;}
+  .upgrade-desc{font-size:10px;color:#669977;line-height:1.7;margin-bottom:20px;}
+  .upgrade-compare{display:flex;align-items:center;gap:12px;margin-bottom:24px;font-family:'Press Start 2P',monospace;font-size:7px;justify-content:center;flex-wrap:wrap;}
+  .old-path{color:#cc3333;text-decoration:line-through;}
+  .new-path{color:#44ff88;}
+  .btn-upgrade{font-family:'Press Start 2P',monospace;font-size:10px;padding:14px 28px;background:rgba(68,255,136,0.1);border:2px solid #44ff88;color:#44ff88;cursor:pointer;letter-spacing:2px;display:block;width:100%;transition:all 0.15s;}
+  .btn-upgrade:hover{background:rgba(68,255,136,0.2);box-shadow:0 0 20px rgba(68,255,136,0.4);color:#fff;}
+  /* LOADING */
+  #screen-loading{background:#070710;}
+  .dev-card{border:2px solid #2244aa;background:rgba(10,15,40,0.9);padding:22px 30px;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:0 0 30px rgba(34,68,170,0.3);}
+  .dev-avatar{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#1a2a6c,#b21f1f,#fdbb2d);display:flex;align-items:center;justify-content:center;font-size:36px;border:3px solid #4466cc;box-shadow:0 0 20px rgba(68,102,204,0.5);}
+  .dev-name{font-family:'Orbitron',sans-serif;font-size:16px;font-weight:700;color:#88aaff;letter-spacing:2px;}
+  .dev-title{font-family:'Share Tech Mono',monospace;font-size:10px;color:#445588;letter-spacing:3px;text-transform:uppercase;}
+  .dev-badge{background:rgba(30,60,140,0.5);border:1px solid #334477;padding:4px 12px;font-family:'Press Start 2P',monospace;font-size:7px;color:#5577cc;}
+  .progress-bar-wrap{width:400px;height:12px;border:1px solid #223355;background:rgba(0,0,0,0.5);overflow:hidden;}
+  .progress-bar-fill{height:100%;background:#4488ff;width:0%;transition:width 0.1s linear;box-shadow:0 0 8px rgba(68,136,255,0.8);}
+  .progress-text{font-family:'Press Start 2P',monospace;font-size:7px;color:#4488ff;margin-top:5px;}
+  .loading-status{font-size:9px;color:#334466;height:14px;font-family:'Share Tech Mono',monospace;}
+  /* SUCCESS */
+  #screen-success{background:radial-gradient(ellipse at center,#041a10 0%,#080812 70%);}
+  .success-title{font-family:'Press Start 2P',monospace;font-size:17px;color:#22ff88;text-shadow:0 0 20px #22cc66;margin-bottom:8px;line-height:1.7;animation:successGlow 2s ease-in-out infinite alternate;}
+  @keyframes successGlow{from{text-shadow:0 0 20px #22cc66}to{text-shadow:0 0 40px #44ffaa,0 0 80px #22aa55}}
+  .success-sub{font-family:'Press Start 2P',monospace;font-size:10px;color:#22aa55;margin-bottom:20px;letter-spacing:3px;}
+  .stats-box{display:flex;gap:16px;margin-bottom:20px;flex-wrap:wrap;justify-content:center;}
+  .stat-card{border:1px solid #1a4a2a;background:rgba(5,20,12,0.8);padding:12px 18px;text-align:center;min-width:110px;}
+  .stat-val{font-family:'Press Start 2P',monospace;font-size:14px;color:#22ff88;margin-bottom:5px;}
+  .stat-lbl{font-size:7px;color:#226633;font-family:'Press Start 2P',monospace;}
+  .new-pipeline{display:flex;align-items:center;gap:8px;margin-bottom:20px;font-family:'Press Start 2P',monospace;font-size:8px;}
+  .pipe-new{padding:7px 12px;border:1px solid #22aa55;background:rgba(10,40,20,0.7);color:#44ff88;}
+  .pipe-arr{color:#226633;font-size:16px;}
+  .pipe-final{padding:7px 12px;border:2px solid #44ff88;background:rgba(10,50,25,0.9);color:#22ff88;box-shadow:0 0 15px rgba(34,255,136,0.3);}
+  .confetti-container{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+  .confetti-piece{position:absolute;animation:confettiFall var(--dur) ease-in var(--delay) forwards;}
+  @keyframes confettiFall{0%{transform:translateY(-20px) rotate(0deg);opacity:1}100%{transform:translateY(640px) rotate(720deg);opacity:0}}
+  .btn-replay{font-family:'Press Start 2P',monospace;font-size:9px;padding:12px 24px;background:transparent;border:1px solid #226633;color:#336644;cursor:pointer;letter-spacing:2px;}
+  .btn-replay:hover{border-color:#44ff88;color:#44ff88;}
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<div id="game">
+
+  <!-- START -->
+  <div id="screen-start" class="screen active">
+    <div class="game-title">DATA<br>REPLICATION</div>
+    <div class="game-subtitle">the pipeline chronicles</div>
+    <div class="pipeline-preview">
+      <div class="pipe-box">SEGMENT</div><div class="pipe-arrow">→</div>
+      <div class="pipe-box">RDS</div><div class="pipe-arrow">→</div>
+      <div class="pipe-box">DMS</div><div class="pipe-arrow">→</div>
+      <div class="pipe-box">REDSHIFT</div>
+    </div>
+    <button class="btn-main blink" onclick="goTo('avatar')">▶ START DATA REPLICATION</button>
+    <div style="margin-top:20px;font-family:'Press Start 2P',monospace;font-size:7px;color:#1a1a3a;">PRESS SPACEBAR TO JUMP</div>
+  </div>
+
+  <!-- AVATAR SELECT -->
+  <div id="screen-avatar" class="screen">
+    <div class="section-title">CHOOSE YOUR AVATAR</div>
+    <div style="display:flex;gap:24px;align-items:center;">
+      <div class="avatar-card" onclick="startRace()">
+        <span class="avatar-art">🤖</span>
+        <div class="avatar-name">DMS-RDS</div>
+        <div class="avatar-desc">Legacy pipeline runner.<br>3 lives. Clunky. Slow.<br>Est. 2019.</div>
+        <div style="margin-top:10px;font-family:'Press Start 2P',monospace;font-size:6px;color:#4466aa;">▶ SELECT</div>
+      </div>
+      <div class="avatar-card" style="opacity:0.3;cursor:not-allowed;border-color:#222;box-shadow:none;">
+        <span class="avatar-locked">LOCKED</span>
+        <span class="avatar-art" style="filter:grayscale(1)">⚡</span>
+        <div class="avatar-name" style="color:#334;">HERMES</div>
+        <div class="avatar-desc" style="color:#334;">???<br>???<br>???</div>
+        <div style="margin-top:10px;font-family:'Press Start 2P',monospace;font-size:6px;color:#333;">🔒 LOCKED</div>
+      </div>
+    </div>
+    <div class="select-hint">SPACEBAR / CLICK TO JUMP OVER OBSTACLES</div>
+  </div>
+
+  <!-- RACE: DMS-RDS (playable) -->
+  <div id="screen-race" class="screen">
+    <div class="race-header">
+      <div class="race-label">DMS-RDS PIPELINE</div>
+      <div class="race-title-small">SEGMENT → RDS → DMS → REDSHIFT</div>
+      <div class="race-label" id="lives-header-text">❤ ❤ ❤</div>
+    </div>
+    <div class="track-container">
+      <canvas id="race-canvas" style="position:absolute;inset:0;width:100%;height:100%;display:block;"></canvas>
+      <div class="hud-overlay">
+        <div class="lives-display" id="lives-hud"></div>
+        <div class="jump-hint">SPACE / CLICK = JUMP</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FAIL -->
+  <div id="screen-fail" class="screen">
+    <div class="fail-title">PIPELINE FAILED</div>
+    <div style="font-family:'Press Start 2P',monospace;font-size:8px;color:#661122;margin-bottom:18px;letter-spacing:2px;">ALL LIVES LOST</div>
+    <div class="fail-errors" id="fail-errors-list"></div>
+    <div style="display:flex;gap:24px;margin-bottom:20px;justify-content:center;">
+      <div style="text-align:center;">
+        <div style="font-family:'Press Start 2P',monospace;font-size:22px;color:#ff4444;" id="fail-error-count">0</div>
+        <div style="font-family:'Press Start 2P',monospace;font-size:7px;color:#551111;margin-top:4px;">ERRORS HIT</div>
+      </div>
+      <div style="width:1px;background:#331111;"></div>
+      <div style="text-align:center;">
+        <div style="font-family:'Press Start 2P',monospace;font-size:22px;color:#ff6622;" id="fail-delivered">0%</div>
+        <div style="font-family:'Press Start 2P',monospace;font-size:7px;color:#551111;margin-top:4px;">DELIVERED</div>
+      </div>
+    </div>
+    <div style="font-size:9px;color:#441122;margin-bottom:22px;font-family:'Share Tech Mono',monospace;line-height:1.8;">
+      ERROR: DMS task entered unexpected state<br>Stack: RDS → DMS → NULL → ???
+    </div>
+    <button class="btn-retry" onclick="showUpgrade()">↺ TRY NEW APPROACH</button>
+  </div>
+
+  <!-- UPGRADE -->
+  <div id="screen-upgrade" class="screen">
+    <div class="upgrade-box">
+      <span class="upgrade-icon">⬆️</span>
+      <div class="upgrade-title">UPGRADE AVAILABLE</div>
+      <div class="upgrade-desc">A new pipeline architecture has been deployed.<br>Switch to the improved data replication system?</div>
+      <div class="upgrade-compare">
+        <div class="old-path">SEGMENT → RDS → DMS → REDSHIFT</div>
+        <div style="color:#446633;font-size:14px;">→</div>
+        <div class="new-path">SEGMENT → S3 → REDSHIFT</div>
+      </div>
+      <button class="btn-upgrade" onclick="startLoading()">⬇ INSTALL UPDATE v2.0</button>
+    </div>
+  </div>
+
+  <!-- LOADING: SHANE -->
+  <div id="screen-loading" class="screen">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+      <div style="font-family:'Press Start 2P',monospace;font-size:8px;color:#334466;letter-spacing:3px;">INSTALLING UPDATE</div>
+      <div class="dev-card">
+        <div class="dev-avatar">👨‍💻</div>
+        <div class="dev-name">SHANE HOWER</div>
+        <div class="dev-title">Pipeline Architect</div>
+        <div class="dev-badge">🏗️ BUILT THE NEW DATA PIPELINE</div>
+        <div style="font-size:9px;color:#335;font-family:'Share Tech Mono',monospace;line-height:1.7;text-align:center;">Engineered a simpler, faster, more reliable<br>path: Segment → S3 → Redshift</div>
+      </div>
+      <div>
+        <div style="font-family:'Press Start 2P',monospace;font-size:8px;color:#445588;letter-spacing:2px;margin-bottom:6px;" id="loading-label">COMPILING PIPELINE...</div>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progress-fill"></div></div>
+        <div class="progress-text" id="progress-text">0%</div>
+      </div>
+      <div class="loading-status" id="loading-status">Initializing...</div>
+    </div>
+  </div>
+
+  <!-- RACE: HERMES (playable, easier) -->
+  <div id="screen-hermes" class="screen">
+    <div class="race-header">
+      <div class="race-label">HERMES PIPELINE v2.0</div>
+      <div class="race-title-small" style="color:#44ff88;">SEGMENT → S3 → REDSHIFT</div>
+      <div class="race-label" style="color:#1a4a2a;">NO DMS · NO RDS</div>
+    </div>
+    <div class="track-container">
+      <canvas id="hermes-canvas" style="position:absolute;inset:0;width:100%;height:100%;display:block;"></canvas>
+      <div class="hud-overlay">
+        <div></div>
+        <div class="jump-hint" style="color:#0d2214;">SPACE / CLICK = JUMP</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUCCESS -->
+  <div id="screen-success" class="screen">
+    <div class="confetti-container" id="confetti"></div>
+    <div style="font-size:52px;margin-bottom:10px;filter:drop-shadow(0 0 12px #22ff88)">⚡</div>
+    <div class="success-title">DATA REPLICATION<br>COMPLETED SUCCESSFULLY</div>
+    <div class="success-sub">ALL EVENTS DELIVERED</div>
+    <div class="new-pipeline">
+      <div class="pipe-new">SEGMENT</div><div class="pipe-arr">→</div>
+      <div class="pipe-new">S3</div><div class="pipe-arr">→</div>
+      <div class="pipe-final">REDSHIFT ✓</div>
+    </div>
+    <div class="stats-box">
+      <div class="stat-card"><div class="stat-val">0</div><div class="stat-lbl">ERRORS</div></div>
+      <div class="stat-card"><div class="stat-val">2</div><div class="stat-lbl">HOPS (was 4)</div></div>
+      <div class="stat-card"><div class="stat-val">100%</div><div class="stat-lbl">DELIVERED</div></div>
+    </div>
+    <div style="font-size:7px;color:#226633;font-family:'Press Start 2P',monospace;letter-spacing:2px;margin-bottom:14px;">BUILT BY SHANE HOWER · HERMES PIPELINE v2.0</div>
+    <button class="btn-replay" onclick="resetGame()">↺ PLAY AGAIN</button>
+  </div>
+
+</div>
+
+<script>
+/* ── STARS ── */
+(()=>{
+  const el=document.getElementById('stars');
+  for(let i=0;i<120;i++){
+    const s=document.createElement('div');s.className='star';
+    const z=Math.random()*2+0.5;
+    s.style.cssText=`width:${z}px;height:${z}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--d:${(Math.random()*3+1).toFixed(1)}s`;
+    el.appendChild(s);
+  }
+})();
+
+/* ── SCREEN ROUTING ── */
+function goTo(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+}
+
+/* ── GAME STATE ── */
+let lives=3, worldProgress=0, errorsHit=[], activeAnim=null;
+function resetGame(){ lives=3; worldProgress=0; errorsHit=[]; detachJump(); goTo('start'); }
+function startRace(){ lives=3; worldProgress=0; errorsHit=[]; goTo('race'); setTimeout(runDMSRace,80); }
+
+/* ── JUMP INPUT ── */
+let jumpFn=null;
+function spaceHandler(e){ if(e.code==='Space'){ e.preventDefault(); if(jumpFn) jumpFn(); } }
+function attachJump(fn){
+  jumpFn=fn;
+  window.removeEventListener('keydown',spaceHandler);
+  window.addEventListener('keydown',spaceHandler);
+}
+function detachJump(){ jumpFn=null; window.removeEventListener('keydown',spaceHandler); }
+
+/* ── AVATAR DRAW: DMS-RDS ── */
+function drawDMS(ct,ax,ay,leg,flash,dead){
+  if(dead){
+    ct.save();ct.translate(ax,ay-18);ct.rotate(Math.PI*0.55);
+    ct.fillStyle='#334488';ct.fillRect(-13,-10,26,22);
+    ct.fillStyle='#7788bb';ct.fillRect(-9,-22,18,16);
+    ct.fillStyle='#222';ct.font='9px monospace';ct.textAlign='center';
+    ct.fillText('✖',-2,-12);ct.fillText('✖',6,-12);
+    ct.restore();return;
+  }
+  const bc=flash?'#884422':'#4488ff', hc=flash?'#bb7744':'#aabbff', lc=flash?'#663311':'#3366cc';
+  ct.fillStyle=bc;ct.fillRect(ax-13,ay-36,26,26);
+  ct.fillStyle=hc;ct.fillRect(ax-9,ay-52,18,18);
+  ct.fillStyle='#001133';ct.fillRect(ax-5,ay-46,5,5);ct.fillRect(ax+2,ay-46,5,5);
+  ct.fillStyle=lc;
+  ct.fillRect(ax-10+leg*4,ay-10,9,15);ct.fillRect(ax+2-leg*4,ay-10,9,15);
+  ct.font='7px "Press Start 2P"';ct.fillStyle='#4466aa';ct.textAlign='center';
+  ct.fillText('DMS-RDS',ax,ay-58);
+}
+
+/* ── AVATAR DRAW: HERMES ── */
+function drawHermes(ct,ax,ay,leg,fr){
+  ct.fillStyle='rgba(34,255,136,0.08)';
+  ct.beginPath();ct.ellipse(ax-18,ay-30,20,10,-0.5,0,Math.PI*2);ct.fill();
+  ct.beginPath();ct.ellipse(ax+18,ay-30,20,10,0.5,0,Math.PI*2);ct.fill();
+  ct.fillStyle='#22cc66';
+  ct.beginPath();ct.moveTo(ax-10,ay-26);ct.lineTo(ax-34,ay-40+Math.sin(fr*0.4)*5);ct.lineTo(ax-22,ay-22);ct.closePath();ct.fill();
+  ct.beginPath();ct.moveTo(ax+10,ay-26);ct.lineTo(ax+34,ay-40+Math.sin(fr*0.4+0.5)*5);ct.lineTo(ax+22,ay-22);ct.closePath();ct.fill();
+  ct.fillStyle='#e8e0c8';ct.fillRect(ax-12,ay-34,24,26);
+  ct.fillStyle='#d4a843';ct.fillRect(ax-13,ay-20,26,5);
+  ct.fillStyle='#f5d09a';ct.beginPath();ct.arc(ax,ay-46,11,0,Math.PI*2);ct.fill();
+  ct.fillStyle='#c8b040';ct.beginPath();ct.arc(ax,ay-50,11,Math.PI,Math.PI*2);ct.fill();
+  ct.fillStyle='#22cc66';
+  ct.beginPath();ct.moveTo(ax-11,ay-52);ct.lineTo(ax-20,ay-60+Math.sin(fr*0.6)*3);ct.lineTo(ax-14,ay-50);ct.fill();
+  ct.beginPath();ct.moveTo(ax+11,ay-52);ct.lineTo(ax+20,ay-60+Math.sin(fr*0.6+0.3)*3);ct.lineTo(ax+14,ay-50);ct.fill();
+  ct.fillStyle='#2a1a00';ct.fillRect(ax-5,ay-48,4,4);ct.fillRect(ax+2,ay-48,4,4);
+  ct.strokeStyle='#d4a843';ct.lineWidth=2;ct.beginPath();ct.moveTo(ax+14,ay-30);ct.lineTo(ax+14,ay+6);ct.stroke();
+  ct.fillStyle='#f5d09a';
+  ct.fillRect(ax-10+leg*5,ay-8,9,14);ct.fillRect(ax+2-leg*5,ay-8,9,14);
+  ct.fillStyle='#c8a838';
+  ct.fillRect(ax-11+leg*5,ay+6,11,4);ct.fillRect(ax+1-leg*5,ay+6,11,4);
+  ct.font='7px "Press Start 2P"';ct.fillStyle='#33cc66';ct.textAlign='center';
+  ct.fillText('HERMES',ax,ay-64);
+}
+
+/* ── DRAW REDSHIFT GOAL ── */
+function drawGoal(ct,sx,gy,lit){
+  ct.strokeStyle=lit?'#44ff88':'#1a4a2a';ct.lineWidth=lit?2.5:1.5;
+  ct.strokeRect(sx-28,gy,56,42);
+  ct.font='7px "Press Start 2P"';ct.textAlign='center';
+  ct.fillStyle=lit?'#22ff88':'#226633';ct.fillText('REDSHIFT',sx,gy-10);
+  ct.font='20px monospace';ct.fillText('🗄',sx,gy+30);
+}
+
+/* ══════════════════════════════════════
+   DMS-RDS RACE — PLAYABLE, 3 LIVES
+══════════════════════════════════════ */
+function runDMSRace(){
+  const canvas=document.getElementById('race-canvas');
+  const ct=canvas.getContext('2d');
+  canvas.width=canvas.offsetWidth||900;
+  canvas.height=canvas.offsetHeight||510;
+  const W=canvas.width,H=canvas.height;
+  const FLOOR=Math.round(H*0.64);
+  const GRAVITY=0.55, JUMP_V=-12.5;
+  const SPEED=2.6;
+  const WORLD_END=3400;
+
+  let ax=90,ay=FLOOR,vy=0,grounded=true;
+  let frame=0,wx=0;
+  let curLives=3,invincible=0,dying=false,deathTimer=0;
+  let floats=[];
+
+  function setLivesHUD(){
+    const h='❤ '.repeat(curLives)+'🖤 '.repeat(3-curLives);
+    document.getElementById('lives-hud').textContent=h.trim();
+    document.getElementById('lives-header-text').textContent=h.trim();
+  }
+  setLivesHUD();
+
+  // Canvas click = jump
+  canvas.onclick=()=>{ if(grounded&&!dying){ vy=JUMP_V;grounded=false; } };
+
+  // Attach spacebar
+  attachJump(()=>{ if(grounded&&!dying){ vy=JUMP_V;grounded=false; } });
+
+  // Obstacles in world coords. mix of blocks (jumpable boxes) and spikes
+  const OBS=[
+    {wx:500,  w:28,h:44,type:'box',  label:'TIME LAG',       col:'#ffaa22'},
+    {wx:850,  w:20,h:58,type:'spike',label:'OUT OF MEMORY',   col:'#ff4444'},
+    {wx:1150, w:28,h:40,type:'box',  label:'REPLICATION LAG', col:'#cc44ff'},
+    {wx:1480, w:20,h:62,type:'spike',label:'DMS TIMEOUT',     col:'#ff4444'},
+    {wx:1780, w:28,h:44,type:'box',  label:'BUFFER FULL',     col:'#ffaa22'},
+    {wx:2080, w:20,h:55,type:'spike',label:'MEMORY OVERFLOW', col:'#ff4444'},
+    {wx:2380, w:28,h:44,type:'box',  label:'CONN REFUSED',    col:'#cc44ff'},
+    {wx:2700, w:20,h:60,type:'spike',label:'NULL POINTER',    col:'#ff4444'},
+    {wx:3000, w:28,h:44,type:'box',  label:'REPLICATION LAG', col:'#ffaa22'},
+    {wx:3200, w:20,h:55,type:'spike',label:'TIME LAG',        col:'#ff4444'},
+  ];
+  OBS.forEach(o=>o.hit=false);
+
+  // Background stars (static)
+  const STARS=Array.from({length:60},(_,i)=>({x:(i*137)%W,y:(i*97)%(FLOOR-20),sz:Math.random()*1.5+0.5,a:Math.random()*0.25+0.05}));
+
+  function loop(){
+    if(activeAnim) cancelAnimationFrame(activeAnim);
+    ct.clearRect(0,0,W,H);
+
+    // BG
+    ct.fillStyle='#050510';ct.fillRect(0,0,W,H);
+    STARS.forEach(s=>{ct.fillStyle=`rgba(255,255,255,${s.a})`;ct.fillRect(s.x,s.y,s.sz,s.sz);});
+
+    // Ground
+    ct.fillStyle='#0e0e22';ct.fillRect(0,FLOOR,W,H-FLOOR);
+    ct.strokeStyle='#1a1a3a';ct.lineWidth=1;
+    ct.setLineDash([28,18]);
+    ct.beginPath();ct.moveTo(0,FLOOR+28);ct.lineTo(W,FLOOR+28);ct.stroke();
+    ct.setLineDash([]);
+
+    // Ground top line
+    ct.strokeStyle='#22224a';ct.lineWidth=1.5;
+    ct.beginPath();ct.moveTo(0,FLOOR);ct.lineTo(W,FLOOR);ct.stroke();
+
+    // Track checkpoints
+    [{ww:0,l:'SEGMENT'},{ww:1130,l:'RDS'},{ww:2260,l:'DMS'},{ww:WORLD_END,l:'REDSHIFT'}].forEach(cp=>{
+      const sx=cp.ww-wx+ax;
+      if(sx<-80||sx>W+80)return;
+      ct.font='bold 9px "Share Tech Mono"';ct.fillStyle='#1c1c3c';ct.textAlign='center';
+      ct.fillText(cp.l,sx,FLOOR-6);
+      ct.strokeStyle='#1a1a3a';ct.lineWidth=1;ct.setLineDash([4,4]);
+      ct.beginPath();ct.moveTo(sx,FLOOR-3);ct.lineTo(sx,FLOOR+6);ct.stroke();
+      ct.setLineDash([]);
+    });
+
+    // Goal
+    const gsx=WORLD_END-wx+ax;
+    if(gsx>-60&&gsx<W+80) drawGoal(ct,gsx,FLOOR-52,gsx<ax+120);
+
+    // Obstacles
+    OBS.forEach(ob=>{
+      if(ob.hit)return;
+      const sx=ob.wx-wx+ax;
+      if(sx<-60||sx>W+80)return;
+      const pulse=0.6+0.4*Math.sin(frame*0.12);
+      if(ob.type==='box'){
+        ct.fillStyle=`rgba(160,60,0,${0.25+pulse*0.12})`;
+        ct.fillRect(sx-ob.w/2,FLOOR-ob.h,ob.w,ob.h);
+        ct.strokeStyle=`rgba(255,${ob.col==='#ffaa22'?170:80},40,${0.55+pulse*0.3})`;
+        ct.lineWidth=1.5;ct.strokeRect(sx-ob.w/2,FLOOR-ob.h,ob.w,ob.h);
+      } else {
+        ct.fillStyle=`rgba(180,20,20,${0.75+pulse*0.15})`;
+        ct.beginPath();
+        ct.moveTo(sx,FLOOR-ob.h);ct.lineTo(sx-14,FLOOR);ct.lineTo(sx+14,FLOOR);
+        ct.closePath();ct.fill();
+        ct.strokeStyle=`rgba(255,60,60,${0.5+pulse*0.3})`;ct.lineWidth=1;ct.stroke();
+      }
+      // warning glyph
+      ct.font='8px "Press Start 2P"';ct.fillStyle=ob.col;ct.textAlign='center';
+      ct.fillText('!',sx,FLOOR-ob.h-8);
+    });
+
+    /* ── PHYSICS ── */
+    if(!dying){
+      vy+=GRAVITY;ay+=vy;
+      if(ay>=FLOOR){ay=FLOOR;vy=0;grounded=true;}else grounded=false;
+      wx+=SPEED;
+
+      // Win — goal screen-x = WORLD_END - wx + ax; fires when it reaches avatar
+      if(WORLD_END - wx <= 30){
+        detachJump();canvas.onclick=null;
+        cancelAnimationFrame(activeAnim);
+        worldProgress=100;
+        // brief win flash
+        ct.fillStyle='rgba(68,136,255,0.2)';ct.fillRect(0,0,W,H);
+        setTimeout(()=>{ goTo('hermes');setTimeout(runHermesRace,80); },500);
+        return;
+      }
+
+      // Collision
+      if(invincible>0) invincible--;
+      else {
+        OBS.forEach(ob=>{
+          if(ob.hit)return;
+          const sx=ob.wx-wx+ax;
+          const hw=ob.type==='box'?ob.w/2+10:16;
+          if(Math.abs(ax-sx)<hw && ay>FLOOR-ob.h-8){
+            ob.hit=true;
+            curLives--;
+            invincible=85;
+            errorsHit.push(ob.label);
+            floats.push({label:ob.label,col:ob.col,x:ax,y:ay-70,vy:-1.3,alpha:1});
+            setLivesHUD();
+            if(curLives<=0){dying=true;deathTimer=0;}
+          }
+        });
+      }
+    } else {
+      deathTimer++;
+    }
+
+    /* ── DRAW AVATAR ── */
+    const leg=Math.sin(frame*(grounded?0.45:0.1));
+    const bob=grounded?Math.sin(frame*0.3)*2:0;
+    const flash=invincible>0&&frame%6<3;
+
+    if(!dying){
+      if(!flash||frame%6<4) drawDMS(ct,ax,ay+bob,leg,flash,false);
+      if(!grounded){
+        ct.fillStyle='rgba(68,136,255,0.1)';
+        ct.beginPath();ct.ellipse(ax,FLOOR+2,15,4,0,0,Math.PI*2);ct.fill();
+      }
+      if(grounded&&!flash){
+        ct.strokeStyle='rgba(68,136,255,0.12)';ct.lineWidth=1;
+        for(let i=0;i<4;i++){const ly=ay-18+i*8;ct.beginPath();ct.moveTo(ax-28-i*7,ly);ct.lineTo(ax-14,ly);ct.stroke();}
+      }
+    } else {
+      // Tumble & die
+      const rot=Math.min(deathTimer*0.09,Math.PI*0.6);
+      ct.save();ct.translate(ax,ay-18);ct.rotate(rot);
+      ct.fillStyle='#334488';ct.fillRect(-13,-10,26,22);
+      ct.fillStyle='#7788bb';ct.fillRect(-9,-22,18,16);
+      ct.fillStyle='#111';ct.font='10px monospace';ct.textAlign='center';
+      ct.fillText('✖',-2,-12);ct.fillText('✖',6,-12);
+      ct.restore();
+      ['✦','★','✧'].forEach((s,i)=>{
+        const a=deathTimer*0.1+i*2.1,r=22+Math.sin(deathTimer*0.1)*4;
+        ct.font='12px monospace';ct.fillStyle='#ffaa22';ct.textAlign='center';
+        ct.fillText(s,ax+Math.cos(a)*r,(ay-28)+Math.sin(a)*r*0.5);
+      });
+      if(deathTimer>72){
+        detachJump();canvas.onclick=null;
+        cancelAnimationFrame(activeAnim);
+        worldProgress=Math.round((wx/WORLD_END)*100);
+        setTimeout(showFail,350);return;
+      }
+    }
+
+    // Floating error texts
+    floats=floats.filter(f=>f.alpha>0.02);
+    floats.forEach(f=>{
+      f.y+=f.vy;f.alpha-=0.013;
+      ct.globalAlpha=f.alpha;
+      ct.font='8px "Press Start 2P"';ct.fillStyle=f.col;ct.textAlign='center';
+      ct.fillText('⚠ '+f.label,f.x,f.y);
+      ct.globalAlpha=1;
+    });
+
+    // Progress bar
+    const prog=Math.min(wx/WORLD_END,1);
+    ct.fillStyle='#0a0a18';ct.fillRect(0,H-16,W,16);
+    ct.fillStyle='#cc3333';ct.fillRect(0,H-16,W*prog,16);
+    ct.font='7px "Press Start 2P"';ct.fillStyle='#441111';ct.textAlign='right';
+    ct.fillText('DELIVERED: '+Math.floor(prog*100)+'%  ❤'.repeat(curLives),W-8,H-4);
+
+    frame++;
+    activeAnim=requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+/* ── FAIL SCREEN ── */
+function showFail(){
+  const icons={
+    'TIME LAG':'⏳','OUT OF MEMORY':'💥','REPLICATION LAG':'🔁',
+    'DMS TIMEOUT':'⏱','BUFFER FULL':'🗜','MEMORY OVERFLOW':'💥',
+    'CONN REFUSED':'🚫','NULL POINTER':'🕳','BLACK HOLE':'🕳'
+  };
+  const list=document.getElementById('fail-errors-list');
+  list.innerHTML='';
+  const uniq=[...new Set(errorsHit)];
+  uniq.forEach(e=>{
+    const b=document.createElement('div');b.className='err-badge';
+    b.textContent=(icons[e]||'⚠')+' '+e;list.appendChild(b);
+  });
+  document.getElementById('fail-error-count').textContent=errorsHit.length;
+  document.getElementById('fail-delivered').textContent=worldProgress+'%';
+  goTo('fail');
+}
+
+function showUpgrade(){goTo('upgrade');}
+
+/* ── LOADING ── */
+function startLoading(){
+  goTo('loading');
+  const steps=['Removing RDS dependency...','Purging DMS configuration...','Provisioning S3 bucket...','Configuring COPY command...','Deploying Hermes agent...','Running integration tests...','Validating pipeline integrity...','Unlocking new avatar...','Update complete!'];
+  const fill=document.getElementById('progress-fill');
+  const txt=document.getElementById('progress-text');
+  const label=document.getElementById('loading-label');
+  const status=document.getElementById('loading-status');
+  const total=3000,start=Date.now();
+  const iv=setInterval(()=>{
+    const pct=Math.min(100,Math.floor(((Date.now()-start)/total)*100));
+    fill.style.width=pct+'%';txt.textContent=pct+'%';
+    const si=Math.floor((pct/100)*steps.length);
+    if(si<steps.length)status.textContent='> '+steps[si];
+    if(pct>=100){clearInterval(iv);label.textContent='INSTALL COMPLETE!';status.textContent='> Hermes v2.0 ready.';setTimeout(()=>{goTo('hermes');setTimeout(runHermesRace,80);},700);}
+  },80);
+}
+
+/* ══════════════════════════════════════
+   HERMES RACE — PLAYABLE, EASIER
+══════════════════════════════════════ */
+function runHermesRace(){
+  const canvas=document.getElementById('hermes-canvas');
+  const ct=canvas.getContext('2d');
+  canvas.width=canvas.offsetWidth||900;
+  canvas.height=canvas.offsetHeight||510;
+  const W=canvas.width,H=canvas.height;
+  const FLOOR=Math.round(H*0.64);
+  const GRAVITY=0.45, JUMP_V=-14.5; // higher jump
+  const SPEED=5.2; // much faster
+  const WORLD_END=2400; // shorter track
+
+  let ax=90,ay=FLOOR,vy=0,grounded=true;
+  let frame=0,wx=0;
+  let trail=[];
+  let completed=false,completionTimer=0;
+
+  // Only 4 obstacles, shorter, farther apart
+  const OBS=[
+    {wx:480,  w:24,h:30,type:'box',  col:'#44bb66'},
+    {wx:960,  w:18,h:38,type:'spike',col:'#44cc88'},
+    {wx:1520, w:24,h:30,type:'box',  col:'#44bb66'},
+    {wx:2000, w:18,h:38,type:'spike',col:'#44cc88'},
+  ];
+  OBS.forEach(o=>o.hit=false);
+
+  // Canvas click = jump
+  canvas.onclick=()=>{ if(grounded&&!completed){ vy=JUMP_V;grounded=false; } };
+  attachJump(()=>{ if(grounded&&!completed){ vy=JUMP_V;grounded=false; } });
+
+  const STARS=Array.from({length:60},(_,i)=>({x:(i*131)%W,y:(i*89)%(FLOOR-20),sz:Math.random()*1.5+0.5,a:Math.random()*0.12+0.03}));
+
+  function loop(){
+    if(activeAnim)cancelAnimationFrame(activeAnim);
+    ct.clearRect(0,0,W,H);
+
+    // BG
+    ct.fillStyle='#030d08';ct.fillRect(0,0,W,H);
+    STARS.forEach(s=>{ct.fillStyle=`rgba(80,255,140,${s.a})`;ct.fillRect(s.x,s.y,s.sz,s.sz);});
+
+    // Particle trail
+    trail.push({x:ax-10,y:ay-22,a:0.65,s:9});
+    trail=trail.filter(p=>p.a>0.03);
+    trail.forEach(p=>{ct.globalAlpha=p.a;p.a-=0.05;p.s*=0.88;ct.fillStyle='#22ff88';ct.fillRect(p.x,p.y,p.s,p.s);});
+    ct.globalAlpha=1;
+
+    // Ground
+    ct.fillStyle='#041208';ct.fillRect(0,FLOOR,W,H-FLOOR);
+    ct.strokeStyle='rgba(34,200,80,0.25)';ct.lineWidth=1.5;
+    ct.beginPath();ct.moveTo(0,FLOOR);ct.lineTo(W,FLOOR);ct.stroke();
+    ct.strokeStyle='#0d2214';ct.setLineDash([28,18]);
+    ct.beginPath();ct.moveTo(0,FLOOR+28);ct.lineTo(W,FLOOR+28);ct.stroke();
+    ct.setLineDash([]);
+
+    // Checkpoints
+    [{ww:0,l:'SEGMENT'},{ww:1200,l:'S3'},{ww:WORLD_END,l:'REDSHIFT'}].forEach(cp=>{
+      const sx=cp.ww-wx+ax;if(sx<-80||sx>W+80)return;
+      ct.font='bold 9px "Share Tech Mono"';ct.fillStyle='#1a5530';ct.textAlign='center';
+      ct.fillText(cp.l,sx,FLOOR-6);
+      ct.strokeStyle='#0d2214';ct.lineWidth=1;ct.setLineDash([4,4]);
+      ct.beginPath();ct.moveTo(sx,FLOOR-3);ct.lineTo(sx,FLOOR+6);ct.stroke();
+      ct.setLineDash([]);
+    });
+
+    // Goal
+    const gsx=WORLD_END-wx+ax;
+    if(gsx>-60&&gsx<W+80) drawGoal(ct,gsx,FLOOR-52,gsx<ax+140);
+
+    // Obstacles — green-tinted, shorter
+    OBS.forEach(ob=>{
+      if(ob.hit)return;
+      const sx=ob.wx-wx+ax;if(sx<-60||sx>W+80)return;
+      const pulse=0.6+0.4*Math.sin(frame*0.1);
+      if(ob.type==='box'){
+        ct.fillStyle=`rgba(100,70,0,${0.25+pulse*0.1})`;
+        ct.fillRect(sx-ob.w/2,FLOOR-ob.h,ob.w,ob.h);
+        ct.strokeStyle=`rgba(200,150,40,${0.5+pulse*0.25})`;
+        ct.lineWidth=1.5;ct.strokeRect(sx-ob.w/2,FLOOR-ob.h,ob.w,ob.h);
+      } else {
+        ct.fillStyle=`rgba(10,120,50,${0.75+pulse*0.15})`;
+        ct.beginPath();ct.moveTo(sx,FLOOR-ob.h);ct.lineTo(sx-13,FLOOR);ct.lineTo(sx+13,FLOOR);ct.closePath();ct.fill();
+        ct.strokeStyle=`rgba(40,200,90,${0.5+pulse*0.25})`;ct.lineWidth=1;ct.stroke();
+      }
+      ct.font='8px "Press Start 2P"';ct.fillStyle=ob.col;ct.textAlign='center';
+      ct.fillText('!',sx,FLOOR-ob.h-8);
+    });
+
+    // Physics
+    if(!completed){
+      vy+=GRAVITY;ay+=vy;
+      if(ay>=FLOOR){ay=FLOOR;vy=0;grounded=true;}else grounded=false;
+      wx+=SPEED;
+
+      // Win! gsx = WORLD_END - wx + ax; fires when goal scrolls to avatar
+      if(WORLD_END - wx <= 30){
+        completed=true;completionTimer=0;
+        detachJump();canvas.onclick=null;
+      }
+
+      // Collision — Hermes auto-bounces, no lives lost
+      OBS.forEach(ob=>{
+        if(ob.hit)return;
+        const sx=ob.wx-wx+ax;
+        const hw=ob.type==='box'?ob.w/2+10:14;
+        if(Math.abs(ax-sx)<hw&&ay>FLOOR-ob.h-8){
+          ob.hit=true;
+          vy=JUMP_V*0.55;grounded=false;
+        }
+      });
+    }
+
+    if(completed){
+      completionTimer++;
+      // Victory flash
+      if(completionTimer<25){
+        ct.fillStyle=`rgba(34,255,136,${(25-completionTimer)/25*0.25})`;
+        ct.fillRect(0,0,W,H);
+      }
+      // Draw Hermes arms raised at goal
+      const hax=Math.min(gsx-4,ax+80);
+      const hay=FLOOR;
+      // arms up
+      ct.fillStyle='#22cc66';
+      ct.beginPath();ct.moveTo(hax-12,hay-30);ct.lineTo(hax-36,hay-56);ct.lineTo(hax-18,hay-26);ct.fill();
+      ct.beginPath();ct.moveTo(hax+12,hay-30);ct.lineTo(hax+36,hay-56);ct.lineTo(hax+18,hay-26);ct.fill();
+      ct.fillStyle='#e8e0c8';ct.fillRect(hax-12,hay-36,24,26);
+      ct.fillStyle='#d4a843';ct.fillRect(hax-13,hay-22,26,5);
+      ct.fillStyle='#f5d09a';ct.beginPath();ct.arc(hax,hay-48,11,0,Math.PI*2);ct.fill();
+      ct.fillStyle='#c8b040';ct.beginPath();ct.arc(hax,hay-52,11,Math.PI,Math.PI*2);ct.fill();
+      ['★','✦','⚡','✧','★'].forEach((s,i)=>{
+        const a=completionTimer*0.06+i*1.26,r=48+Math.sin(completionTimer*0.05)*8;
+        ct.font='15px monospace';ct.fillStyle=i%2===0?'#44ff88':'#ffdd44';ct.textAlign='center';
+        ct.fillText(s,hax+Math.cos(a)*r,(hay-32)+Math.sin(a)*r*0.55);
+      });
+      ct.font='9px "Press Start 2P"';ct.fillStyle='#22ff88';ct.textAlign='center';
+      ct.fillText('DATA DELIVERED!',hax,hay-86);
+      if(completionTimer>85){
+        cancelAnimationFrame(activeAnim);
+        setTimeout(()=>{goTo('success');spawnConfetti();},300);return;
+      }
+    } else {
+      // Draw running Hermes
+      const leg=Math.sin(frame*(grounded?0.4:0.1));
+      const bob=grounded?Math.sin(frame*0.28)*2:0;
+      drawHermes(ct,ax,ay+bob,leg,frame);
+      if(!grounded){
+        ct.fillStyle='rgba(34,255,136,0.1)';
+        ct.beginPath();ct.ellipse(ax,FLOOR+2,16,4,0,0,Math.PI*2);ct.fill();
+      }
+      ct.strokeStyle='rgba(34,200,100,0.18)';ct.lineWidth=1;
+      for(let i=0;i<6;i++){const ly=ay-24+i*8;ct.beginPath();ct.moveTo(ax-38-i*7,ly);ct.lineTo(ax-14,ly);ct.stroke();}
+    }
+
+    // Progress bar
+    const prog=Math.min(wx/WORLD_END,1);
+    ct.fillStyle='#020a04';ct.fillRect(0,H-16,W,16);
+    ct.fillStyle='#22cc66';ct.fillRect(0,H-16,W*prog,16);
+    ct.font='7px "Press Start 2P"';ct.fillStyle='#1a5530';ct.textAlign='right';
+    ct.fillText('DELIVERED: '+Math.floor(prog*100)+'%',W-8,H-4);
+
+    frame++;
+    activeAnim=requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+/* ── CONFETTI ── */
+function spawnConfetti(){
+  const c=document.getElementById('confetti');c.innerHTML='';
+  const cols=['#22ff88','#44ffaa','#ffdd44','#88aaff','#ffffff','#ff8844'];
+  for(let i=0;i<65;i++){
+    const el=document.createElement('div');el.className='confetti-piece';
+    el.style.cssText=`left:${Math.random()*100}%;top:-10px;background:${cols[Math.floor(Math.random()*cols.length)]};width:${Math.random()*10+4}px;height:${Math.random()*10+4}px;border-radius:${Math.random()>0.5?'50%':'0'};--dur:${(Math.random()*2+1.5).toFixed(1)}s;--delay:${(Math.random()*1.5).toFixed(2)}s;`;
+    c.appendChild(el);
+  }
+}
+
+/* ── RESIZE ── */
+window.addEventListener('resize',()=>{
+  ['race-canvas','hermes-canvas'].forEach(id=>{
+    const c=document.getElementById(id);
+    if(c){c.width=c.offsetWidth;c.height=c.offsetHeight;}
+  });
+});
+setTimeout(()=>{
+  ['race-canvas','hermes-canvas'].forEach(id=>{
+    const c=document.getElementById(id);
+    if(c){c.width=c.offsetWidth||900;c.height=c.offsetHeight||510;}
+  });
+},50);
+</script>
+</body>
+</html>
