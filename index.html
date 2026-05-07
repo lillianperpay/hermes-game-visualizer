@@ -79,6 +79,16 @@
   .progress-bar-fill{height:100%;background:#4488ff;width:0%;transition:width 0.1s linear;box-shadow:0 0 8px rgba(68,136,255,0.8);}
   .progress-text{font-family:'Press Start 2P',monospace;font-size:7px;color:#4488ff;margin-top:5px;}
   .loading-status{font-size:9px;color:#334466;height:14px;font-family:'Share Tech Mono',monospace;}
+  /* DMS-RDS RUN END */
+  #screen-race-end{background:radial-gradient(ellipse at center,#0d0d1a 0%,#080812 70%);}
+  .race-end-title{font-family:'Press Start 2P',monospace;font-size:20px;color:#ffaa22;text-shadow:0 0 16px #cc7700,0 0 32px #884400;margin-bottom:8px;line-height:1.6;}
+  .race-end-sub{font-family:'Press Start 2P',monospace;font-size:8px;color:#664422;letter-spacing:3px;margin-bottom:22px;}
+  .dms-stats-box{display:flex;gap:14px;margin-bottom:18px;flex-wrap:wrap;justify-content:center;}
+  .dms-stat-card{border:1px solid #332211;background:rgba(15,10,5,0.9);padding:12px 16px;text-align:center;min-width:100px;}
+  .dms-stat-val{font-family:'Press Start 2P',monospace;font-size:13px;color:#ffaa22;margin-bottom:5px;}
+  .dms-stat-lbl{font-size:7px;color:#443311;font-family:'Press Start 2P',monospace;}
+  .dms-warn{font-size:8px;color:#553322;font-family:'Share Tech Mono',monospace;line-height:1.8;margin-bottom:20px;border:1px solid #331a0a;background:rgba(20,8,0,0.6);padding:12px 20px;max-width:460px;text-align:left;}
+  .dms-warn span{color:#cc7733;}
   /* SUCCESS */
   #screen-success{background:radial-gradient(ellipse at center,#041a10 0%,#080812 70%);}
   .success-title{font-family:'Press Start 2P',monospace;font-size:17px;color:#22ff88;text-shadow:0 0 20px #22cc66;margin-bottom:8px;line-height:1.7;animation:successGlow 2s ease-in-out infinite alternate;}
@@ -154,6 +164,25 @@
         <div class="jump-hint">SPACE / CLICK = JUMP</div>
       </div>
     </div>
+  </div>
+
+  <!-- DMS-RDS RUN END -->
+  <div id="screen-race-end" class="screen">
+    <div class="race-end-title">RUN COMPLETE</div>
+    <div class="race-end-sub">DMS-RDS PIPELINE · CYCLE FINISHED</div>
+    <div class="dms-stats-box">
+      <div class="dms-stat-card"><div class="dms-stat-val" id="rend-errors">0</div><div class="dms-stat-lbl">ERRORS HIT</div></div>
+      <div class="dms-stat-card"><div class="dms-stat-val">4</div><div class="dms-stat-lbl">PIPELINE HOPS</div></div>
+      <div class="dms-stat-card"><div class="dms-stat-val">73%</div><div class="dms-stat-lbl">ON-TIME DELIVERY</div></div>
+      <div class="dms-stat-card"><div class="dms-stat-val">6.2 hrs</div><div class="dms-stat-lbl">AVG REPL LAG</div></div>
+    </div>
+    <div class="dms-warn">
+      <span>⚠ WARNING:</span> DMS task replication lag detected<br>
+      <span>⚠ WARNING:</span> RDS buffer approaching capacity<br>
+      <span>⚠ WARNING:</span> 27% of events delayed past SLA threshold<br>
+      <span>ℹ INFO:</span> Pipeline completed — but room for improvement
+    </div>
+    <button class="btn-main" style="font-size:9px;" onclick="showUpgrade()">⬆ VIEW UPGRADE AVAILABLE</button>
   </div>
 
   <!-- FAIL -->
@@ -456,9 +485,8 @@ function runDMSRace(){
         detachJump();canvas.onclick=null;
         cancelAnimationFrame(activeAnim);
         worldProgress=100;
-        // brief win flash
         ct.fillStyle='rgba(68,136,255,0.2)';ct.fillRect(0,0,W,H);
-        setTimeout(()=>{ goTo('hermes');setTimeout(runHermesRace,80); },500);
+        setTimeout(()=>{ showRaceEnd(); },500);
         return;
       }
 
@@ -542,6 +570,12 @@ function runDMSRace(){
     activeAnim=requestAnimationFrame(loop);
   }
   loop();
+}
+
+/* ── DMS-RDS RUN END SCREEN ── */
+function showRaceEnd(){
+  document.getElementById('rend-errors').textContent=errorsHit.length;
+  goTo('race-end');
 }
 
 /* ── FAIL SCREEN ── */
